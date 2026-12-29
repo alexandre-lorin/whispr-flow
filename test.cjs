@@ -88,3 +88,20 @@ test('format audio attendu : PCM mono 16 kHz et niveau nul sur silence',()=>{
  assert.equal(audio.readUInt32LE(24),16000);assert.equal(audio.readUInt16LE(22),1);
  assert.equal(audio.readUInt32LE(40),pcm.length);assert.equal(pcmLevel(pcm),0);
 });
+
+test('Hyprland 0.57 utilise les requêtes JSON et dispatchers Lua natifs',async()=>{
+ const calls=[];
+ const hypr=require('./delivery.cjs').createHypr(async(args)=>{calls.push(args);return args[0]==='version'?'Hyprland 0.57.2 built from branch v0.57.2':args[0]==='-j'?'{}':'ok';});
+ assert.equal(await hypr(['-j','activewindow']),'{}');
+ await hypr(['dispatch','movewindowpixel','exact 12 -23,address:0x1234']);
+ await hypr(['dispatch','sendshortcut','CTRL SHIFT, V, address:0x1234']);
+ assert.deepEqual(calls[0],['-j','activewindow']);
+ assert.match(calls[2][1],/hl\.dsp\.window\.move\(/);
+ assert.match(calls[3][1],/hl\.dsp\.send_shortcut\(/);
+ assert.match(calls[3][1],/CTRL SHIFT/);
+});
+test('Hyprland ancien conserve les dispatchers historiques',async()=>{
+ const calls=[];const hypr=require('./delivery.cjs').createHypr(async args=>{calls.push(args);return args[0]==='version'?'Hyprland 0.54.0':'ok';});
+ await hypr(['dispatch','sendshortcut','CTRL, V, address:0x1234']);
+ assert.deepEqual(calls,[['version'],['dispatch','sendshortcut','CTRL, V, address:0x1234']]);
+});
